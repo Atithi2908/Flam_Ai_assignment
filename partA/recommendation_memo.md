@@ -12,3 +12,31 @@ Under a production multilingual tokenizer (XLM-R), the per-request token volume 
 * **Hindi:** 36.75 tokens / request (1.24x English volume; **+24% overhead**)
 * **Kannada:** 39.74 tokens / request (1.34x English volume; **+34% overhead**)
 * **Tamil:** 39.23 tokens / request (1.33x English volume; **+33% overhead**)
+
+---
+
+## Routing Recommendation
+
+### 1. Core Engineering Recommendation
+
+Standardize all multilingual traffic routing, capacity budgeting, and serving-cost models on **Tokens per Request** (`tokens / request`). 
+
+Do not apply static routing penalties or mandate separate model infrastructure based on token-per-word metrics or single-tokenizer benchmarks. When served via modern multilingual tokenizers, Indic language traffic incurs a modest **24% to 34%** token volume overhead relative to English—not a 600% to 2000% multiplier.
+
+---
+
+### 2. Required Production Measurements Before Finalizing Routing Architecture
+
+Before establishing production traffic routing rules, system capacity budgets, or specialized model routing tiers, engineering teams should measure the following metrics in the target serving environment:
+
+1. **Target Model Tokenizer Benchmarking:**
+   Measure token sequence length distributions using the exact tokenizer deployed in production (e.g., XLM-R, LLaMA-3, Gemma) rather than proxy tokenizers.
+
+2. **Representative Production Payload Sampling:**
+   Evaluate token volume across representative production prompt samples (customer queries, system prompts, conversational inputs) rather than relying exclusively on parallel news or web corpora.
+
+3. **Request Sequence Length Ratios:**
+   Establish the 50th, 90th, and 99th percentile sequence length ratios between target language requests and English requests to determine true context window utilization and batch density limits.
+
+4. **Hardware-Level Resource & Cost Profiling:**
+   Profile prefill time, decode latency, KV-cache memory footprint under PagedAttention, and dollar cost per 1M requests on the target hardware (e.g., L4 / A100 GPUs) to confirm that physical serving costs scale proportionally with token volume.
