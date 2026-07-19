@@ -1,37 +1,41 @@
-# AI Usage Summary (`AI_USAGE.md`)
+# AI_USAGE.md
 
-## Overview
+## AI Usage Declaration
 
-This document summarizes how AI assistance was utilized during the completion of the FLAM AI Assignment ("The Audit"), highlighting areas where AI accelerated progress as well as instances where AI output was corrected or refined through manual engineering analysis.
+I used a Large Language Model (ChatGPT) as a development assistant throughout this assignment. AI was used to accelerate drafting, brainstorming, and reviewing my work, but not as an unquestioned source of truth.
 
----
+### Where AI Helped
 
-## 1. Where AI Assisted Effectively
+AI assisted with:
 
-* **Mathematical Derivations & Sizing:**
-  * AI helped construct and format the first-principles symbolic equation for KV-cache memory sizing ($2 \times L \times N_{\text{kv\_heads}} \times d_{\text{head}} \times b_{\text{kv}}$) and verify the per-token memory footprint ($112 \text{ KiB/token}$) and GPU capacity calculations (~25 to 29 sequences).
-* **Cross-Language Metric Analysis & Script Writing:**
-  * AI assisted in generating python verification scripts for tokenizer evaluation across FLORES-200 aligned parallel sentences for English (`eng`), Hindi (`hin`), Kannada (`kan`), and Tamil (`tam`).
-  * AI helped tabulate and format comparisons between `gpt2` and `xlm-roberta-base` tokenizers across multiple normalization denominators (per-word, per-sentence, per-byte).
-* **Document Formatting & Executive Summaries:**
-  * AI assisted in structuring executive-facing markdown reports (`recommendation_memo.md`, `B1.md`, `B2.md`, `B3.md`, `B4.md`, `C.md`) adhering to page length constraints, section headings, and GitHub alert formatting.
+- Breaking the assignment into manageable tasks and planning the workflow.
+- Explaining unfamiliar concepts related to tokenizer fertility, KV-cache memory, serving throughput, and LLM inference.
+- Reviewing my derivations for clarity and checking arithmetic.
+- Suggesting report structure, section organization, and improving technical writing.
+- Reviewing the final answers for consistency with the assignment requirements.
+- Generating initial drafts of notebook entries and helping refine them into a chronological engineering notebook.
 
----
+### Where AI Was Incorrect or Needed Verification
 
-## 2. Where AI Misled or Required Correction
+Several AI-generated suggestions required independent verification or revision:
 
-* **Unverified Memory Budget Subtractions (Part B1):**
-  * *Initial AI Tendency:* AI initially subtracted model weight memory ($8.4 \text{ GB}$) and non-KV overhead ($1.6 \text{ GB}$) from allocated VRAM ($22.08 \text{ GB}$) without explicitly stating that this relied on an engine memory assumption.
-  * *Correction:* Refined the document to explicitly state the engineering assumption regarding engine process memory allocation (`gpu_memory_utilization = 0.92`), ensuring full interview defensibility.
-* **Speculative Framework Implementation Details (Part B2 & B4):**
-  * *Initial AI Tendency:* AI attempted to insert unverified internal allocator mechanics (speculating on specific PagedAttention block sizes, internal vLLM threshold triggers, and CPU swapping mechanics) that were not present in `bench_log.csv` or `model_spec.md`.
-  * *Correction:* Removed all speculative implementation claims. Softened statements to stay strictly within measured log evidence (`preempted_seqs`, `kv_cache_util`, `wall_clock_s`).
-* **Unit System Confusion (Decimal vs. Binary):**
-  * *Initial AI Tendency:* AI mixed decimal units ($10^9$ bytes/GB) and binary units ($1024^3$ bytes/GiB) within the same calculation, creating cluttered dual calculations.
-  * *Correction:* Standardized on binary units (GiB / MiB / KiB) throughout Part B calculations to maintain mathematical consistency.
+- Some quantitative estimates (for example, latency overheads and evaluation thresholds) were initially presented with unjustified precision. These were replaced with clearly stated assumptions or approximate engineering estimates.
+- Some explanations about serving-engine internals (such as how sequence preemption is implemented) were stronger than what the benchmark data directly supported. These statements were rewritten to remain evidence-based.
+- AI occasionally produced notebook entries that read like polished summaries rather than chronological investigation logs. These were revised to better reflect the actual reasoning process, revisions, and engineering assumptions.
+- Recommendations were checked against the assignment wording to ensure every required deliverable was explicitly addressed.
 
----
+### Verification Process
 
-## 3. Defense Preparedness
+For every technical claim included in the submission, I independently verified it by:
 
-All calculations, scripts, metrics, and recommendations contained within `your-submission/` have been verified independently. All code, formulas, and estimates are fully defensible for the 30-minute live interview defense session.
+- Re-deriving mathematical formulas and calculations manually.
+- Cross-checking benchmark values directly from the provided logs and model specification.
+- Ensuring every numerical result was either:
+  - directly derived from the provided data,
+  - computed from stated assumptions, or
+  - explicitly marked as an engineering estimate.
+- Reviewing the assignment requirements multiple times to ensure each section answered the exact question being asked rather than including unnecessary analysis.
+
+### Final Responsibility
+
+All submitted work, calculations, engineering decisions, assumptions, and conclusions were reviewed and verified by me before submission. I take responsibility for the correctness of the final submission.
