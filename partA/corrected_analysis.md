@@ -97,6 +97,39 @@ To drive traffic routing, capacity planning, and serving-cost infrastructure dec
 * **Prevents Misleading Infrastructure Capital Allocation:** Relying on `tokens / word` distorts capacity projections. For instance, under GPT-2, `tokens / word` suggests a 17.27x cost multiplier for Kannada (22.15 vs 1.28), whereas the actual per-request token volume multiplier is 13.10x under GPT-2 and drops to **1.34x** under an Indic-supported model like XLM-R.
 * **Operational Simplicity:** Load balancers, API gateways, and serving frameworks track token throughput and request sequence lengths natively. `tokens / sentence` integrates directly into standard observability and auto-scaling telemetry without requiring text tokenization/word-counting middleware at the gateway layer.
 
+---
+
+## Corrected Interpretation
+
+
+### 1. Confident Conclusions
+
+Based strictly on the experimental measurements collected across 3,988 aligned parallel sentences in the FLORES-200 evaluation corpus:
+
+* **Multilingual Tokenizer Overhead:** When evaluated under an Indic-supported multilingual tokenizer (`xlm-roberta-base`), per-sentence token volume for Indic languages is **1.24x to 1.34x** that of English (Hindi: 36.75 tok/sent [1.24x]; Kannada: 39.74 tok/sent [1.34x]; Tamil: 39.23 tok/sent [1.33x] vs English: 29.58 tok/sent).
+* **Tokenizer Dependency:** High token overhead is strongly dependent on the tokenizer evaluated. Replacing GPT-2 with XLM-R reduces total Indic token volume by 80.9% in Hindi, 88.7% in Kannada, and 90.1% in Tamil on identical evaluation text.
+* **Metric Consistency:** `tokens / sentence` provides a stable operational denominator for evaluating total per-request token volume across parallel multilingual requests.
+* **Implementation Hygiene:** Preprocessing steps such as `random.seed(1337)`, whitespace stripping (`raw.strip()`), and empty line filtering (`if not line: continue`) have zero distorting effect on clean parallel evaluation data.
+
+---
+
+### 2. Conclusions from Original Report No Longer Supported
+
+The experimental measurements demonstrate that several preliminary conclusions from the initial draft report are not supported by evidence:
+
+* **Serving Cost Overestimation:** The claim that serving Hindi or Indic traffic will cost 6x to 20x more per request than English is unsupported. When evaluated under a multilingual tokenizer, per-request token volume overhead is only 1.24x to 1.34x.
+* **Script Property Attribution:** The assertion that high token counts are an inherent, unchangeable "property of the script" is unsupported. The 80% to 90% reduction in token counts under XLM-R proves that measured token volume depends heavily on tokenizer vocabulary coverage.
+* **Sufficiency of Single-Tokenizer Measurement:** The claim that "no further measurement is needed" because `tok/word` and `tok/char` agreed under GPT-2 is unsupported. Single-tokenizer evaluations on English-centric models fail to generalize to multilingual system architectures.
+
+---
+
+### 3. Remaining Limitations
+
+* **Corpus & Prompt Distribution:** All measurements were conducted on parallel translated news/wiki sentences from FLORES-200. Real-world production workloads may feature different prompt length distributions, code-switching, or domain-specific vocabulary.
+* **Hardware & Runtime Scope:** This audit measures token sequence counts (`tok/word` and `tok/sent`). It does not measure end-to-end LLM inference latency, GPU memory bandwidth saturation, KV-cache utilization under PagedAttention, or actual dollars-per-query serving costs on specific hardware.
+* **Whitespace Artifacts in Word Splitting:** Splitting strings on explicit single space characters (`line.split(" ")`) creates empty string elements on text containing consecutive spaces (`"  "`), distorting word-level denominator counts in corpora with irregular spacing.
+
+
 
 
 
