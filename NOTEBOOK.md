@@ -350,15 +350,22 @@ Magnitude:
 
 ### Interpretation
 
-Lowercasing selectively impacts cased languages like English while having zero impact on uncased Indic scripts (Hindi, Kannada, Tamil). In GPT-2 BPE, sentence-initial capitalized words (e.g. "The", "In") often map to single dedicated tokens in vocabulary, whereas forcing them to lowercase slightly alters their BPE token splits.
+Lowercasing changes the English input before tokenization, increasing English fertility from 1.24 to 1.28 (+3.23%) and tok/char from 0.208 to 0.215 (+3.37%).
 
-Because English is used as the baseline (`base = langs[0]`), inflating English fertility via lowercasing (from 1.24 to 1.28) lowers the relative fertility ratios of all Indic languages (e.g., Hindi drops from 6.33x to 6.10x relative to English).
+In contrast, Hindi, Kannada, and Tamil input remain completely unchanged because these Indic scripts have no letter case distinction.
+
+Because English is used as the baseline (`base = langs[0]`), the increase in English fertility decreases every reported Indic/English comparison ratio (Hindi/English ratio drops from 6.33x to 6.10x, Kannada from 17.91x to 17.27x, Tamil from 20.00x to 19.28x).
+
+The experiment measures this numerical effect, but does not determine whether lowercasing is the correct evaluation methodology.
 
 ### Revision
 
-**Classification:** Harmless
+**Classification:** Intentional preprocessing (not a coding bug)
 
-Lowercasing is an explicit preprocessing choice designed to eliminate casing noise across comparisons (`# lowercase so casing doesn't add noise to the comparison`). While it selectively alters English tokenization and slightly compresses cross-lingual comparative ratios, it is a intentional methodological normalization rather than a coding bug.
+Lowercasing intentionally changes the English evaluation text before tokenization and therefore slightly changes the reported fertility metrics and cross-language ratios.
+
+This behavior is explicitly documented in the source code ("lowercase so casing doesn't add noise to the comparison") and is therefore an intentional methodological preprocessing step rather than an implementation defect.
+
 
 
 
