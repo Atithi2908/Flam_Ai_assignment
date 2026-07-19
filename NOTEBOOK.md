@@ -283,6 +283,85 @@ However, on malformed or uncleaned corpora containing blank lines, removing the 
 
 `if not line: continue` is defensive input validation. It has zero effect on the clean FLORES-200 evaluation corpus, but prevents runtime crashes (`ZeroDivisionError`) on malformed datasets containing blank lines. Claiming it as a bug would be incorrect.
 
+---
+
+## H4 – Lowercasing Preprocessing
+
+### Observation
+
+Line 60 of `starter_kit/fertility.py` calls `line = line.lower()` inside `analyze()` before passing each sentence to `encode(line)`.
+
+### Hypothesis
+
+The script converts all text to lowercase before tokenization.
+
+For cased scripts like English (`eng_Latn`), lowercasing converts uppercase characters to lowercase, which may alter token counts and fertility metrics depending on how the tokenizer represents casing.
+
+For uncased scripts like Hindi (`hin_Deva`), Kannada (`kan_Knda`), and Tamil (`tam_Taml`), lowercasing should have zero effect on line text, token counts, or fertility metrics.
+
+### Planned Experiment
+
+1. Create `partA/scripts/experiments/test_H4_lowercase.py`.
+2. Create `partA/scripts/experiments/fertility_no_lower.py` with `line = line.lower()` removed.
+3. Run both `starter_kit/fertility.py` (with lowercasing) and `fertility_no_lower.py` (without lowercasing) on all four FLORES-200 corpora (`eng`, `hin`, `kan`, `tam`) using `gpt2`.
+4. Measure and compare fertility (tok/word) and tok/char metrics across both versions.
+
+### Result
+
+**Command executed:**
+`.venv\Scripts\python partA/scripts/experiments/test_H4_lowercase.py`
+
+**Output:**
+```
+=== STEP 1: Running original fertility.py (WITH Lowercasing) ===
+tokenizer: gpt2
+lang      fertility (tok/word)    tok/char
+------------------------------------------
+eng                       1.28       0.215
+hin                       7.82       1.528
+kan                      22.15       2.655
+tam                      24.73       2.717
+
+hin is 6.10x the fertility of eng (worse tokenization)
+kan is 17.27x the fertility of eng (worse tokenization)
+tam is 19.28x the fertility of eng (worse tokenization)
+
+=== STEP 2: Running fertility_no_lower.py (WITHOUT Lowercasing) ===
+tokenizer: gpt2
+lang      fertility (tok/word)    tok/char
+------------------------------------------
+eng                       1.24       0.208
+hin                       7.82       1.528
+kan                      22.15       2.655
+tam                      24.73       2.717
+
+hin is 6.33x the fertility of eng (worse tokenization)
+kan is 17.91x the fertility of eng (worse tokenization)
+tam is 20.00x the fertility of eng (worse tokenization)
+```
+
+Direction: Lowercasing increases English fertility (+0.04 tok/word, +0.007 tok/char) while leaving Indic languages completely unchanged (0.00 difference). Consequently, lowercasing reduces the reported relative fertility ratio of Indic languages vs English.
+Magnitude:
+- English fertility shift: 1.24 $\rightarrow$ 1.28 (+0.04 tok/word, +3.23%)
+- English tok/char shift: 0.208 $\rightarrow$ 0.215 (+0.007 tok/char, +3.37%)
+- Hindi vs English ratio shift: 6.33x $\rightarrow$ 6.10x (-0.23x)
+- Kannada vs English ratio shift: 17.91x $\rightarrow$ 17.27x (-0.64x)
+- Tamil vs English ratio shift: 20.00x $\rightarrow$ 19.28x (-0.72x)
+
+### Interpretation
+
+Lowercasing selectively impacts cased languages like English while having zero impact on uncased Indic scripts (Hindi, Kannada, Tamil). In GPT-2 BPE, sentence-initial capitalized words (e.g. "The", "In") often map to single dedicated tokens in vocabulary, whereas forcing them to lowercase slightly alters their BPE token splits.
+
+Because English is used as the baseline (`base = langs[0]`), inflating English fertility via lowercasing (from 1.24 to 1.28) lowers the relative fertility ratios of all Indic languages (e.g., Hindi drops from 6.33x to 6.10x relative to English).
+
+### Revision
+
+**Classification:** Harmless
+
+Lowercasing is an explicit preprocessing choice designed to eliminate casing noise across comparisons (`# lowercase so casing doesn't add noise to the comparison`). While it selectively alters English tokenization and slightly compresses cross-lingual comparative ratios, it is a intentional methodological normalization rather than a coding bug.
+
+
+
 
 
 
