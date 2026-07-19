@@ -122,6 +122,8 @@ tam is 19.28x the fertility of eng (worse tokenization)
 --- ARE OUTPUTS EXACTLY IDENTICAL? ---
 True
 ```
+Direction: No change.
+Magnitude: 0 difference in fertility, 0 difference in tok/char, and 0 difference in reported ratios across all languages.
 
 ### Interpretation
 
@@ -131,4 +133,65 @@ Removing `random.seed(1337)` produces identical metrics and output formatting do
 
 **Classification:** Harmless
 
-`random.seed(1337)` is a leftover line (likely boilerplate for reproducibility) that does not distort metrics or affect behavior. Claiming it as a bug would be incorrect.
+`random.seed(1337)` is a leftover line (likely boilerplate for reproducibility) that does not distort metrics or affect behavior. Claiming it as a bug would be incorrect.
+
+---
+
+## H2 – Whitespace Stripping
+
+### Observation
+
+Line 45 of `starter_kit/fertility.py` calls `line = raw.strip()` inside `read_lines(path)` when reading each line of a corpus file. This removes all leading and trailing whitespace characters (spaces, tabs, newlines).
+
+### Hypothesis
+
+The script removes leading and trailing whitespace before tokenization.
+
+If the evaluation corpus contains leading or trailing whitespace on its lines, removing it may affect character count, word count, and tokenization results.
+
+If the corpus is already clean (no leading/trailing spaces or tabs), the effect of `strip()` beyond standard newline removal should be zero.
+
+### Planned Experiment
+
+1. Create an inspection script `partA/scripts/experiments/test_h2_strip.py`.
+2. Inspect every line across all four corpus files (`eng_Latn.txt`, `hin_Deva.txt`, `kan_Knda.txt`, `tam_Taml.txt`).
+3. For each file, measure:
+   - Total lines read
+   - Number of lines with leading whitespace (excluding line-ending `\r` and `\n`)
+   - Number of lines with trailing whitespace (excluding line-ending `\r` and `\n`)
+   - Number of lines where content stripped of line endings differs from content stripped with `.strip()`
+4. If modified lines exist, create `fertility_no_strip.py` and measure the numerical impact on fertility and tok/char metrics. If zero lines are modified, evaluate whether `strip()` distorts evaluation on this corpus.
+
+### Result
+
+**Command executed:**
+`.venv\Scripts\python partA/scripts/experiments/test_h2_strip.py`
+
+**Output:**
+```
+Language  Total Lines    Leading Spaces    Trailing Spaces   Modified by strip() 
+---------------------------------------------------------------------------------
+eng       997            0                 0                 0                   
+hin       997            0                 0                 0                   
+kan       997            0                 0                 0                   
+tam       997            0                 0                 0                   
+---------------------------------------------------------------------------------
+Total modified lines across all corpora: 0
+```
+
+Direction: No change on evaluation corpus.
+Magnitude: 0 lines modified out of 3,988 sentences; 0 difference in fertility or tok/char metrics.
+
+### Interpretation
+
+Across all 4 language sub-corpora of FLORES-200 (totaling 3,988 sentences), exactly 0 lines contained leading or trailing spaces/tabs. The only whitespace removed by `raw.strip()` was the line-ending newline character (`\n`), which is standard file IO behavior.
+
+Because the corpus is already clean, `line = raw.strip()` does not modify any content characters or spaces before tokenization.
+
+### Revision
+
+**Classification:** Harmless
+
+On a clean parallel evaluation corpus like FLORES-200, `line = raw.strip()` serves as normal file reading hygiene (removing trailing newlines) without altering sentence text. Calling `raw.strip()` a bug on this corpus would be incorrect.
+
+
