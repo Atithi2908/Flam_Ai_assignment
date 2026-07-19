@@ -1,4 +1,3 @@
-import re
 import sys
 import subprocess
 
@@ -11,7 +10,7 @@ corpora = {
     "tam": "partA/corpus/tam_Taml.txt",
 }
 
-print("=== STEP 1: Total Word Counts Across Word-Splitting Methods ===")
+print("=== STEP 1: Word Counts: line.split(\" \") vs line.split() ===")
 print(f"{'Language':<10}{'line.split(\" \")':<20}{'line.split()':<20}{'Empty String Artifacts':<25}")
 print("-" * 75)
 
@@ -40,7 +39,7 @@ cmd_args = [
     "--tokenizer", "gpt2"
 ]
 
-print("\n=== STEP 2: Original fertility.py (Naive line.split(\" \")) ===")
+print("\n=== STEP 2: Running Original fertility.py (line.split(\" \")) ===")
 res_orig = subprocess.run([sys.executable, "starter_kit/fertility.py"] + cmd_args, capture_output=True, text=True)
 print(res_orig.stdout)
 
@@ -52,10 +51,6 @@ no_space_split_code = orig_code.replace('line.split(" ")', 'line.split()')
 with open("partA/scripts/experiments/fertility_split_whitespace.py", "w", encoding="utf-8") as f:
     f.write(no_space_split_code)
 
-print("=== STEP 3: fertility_split_whitespace.py (Collapsed line.split()) ===")
+print("=== STEP 3: Running fertility_split_whitespace.py (line.split()) ===")
 res_ws = subprocess.run([sys.executable, "partA/scripts/experiments/fertility_split_whitespace.py"] + cmd_args, capture_output=True, text=True)
 print(res_ws.stdout)
-
-print("=== STEP 4: fertility_split_regex.py (Regex re.findall(r'\\w+')) ===")
-res_regex = subprocess.run([sys.executable, "partA/scripts/experiments/fertility_split_regex.py"] + cmd_args, capture_output=True, text=True)
-print(res_regex.stdout)

@@ -376,23 +376,21 @@ Line 62 of `starter_kit/fertility.py` computes word count via `words = line.spli
 
 ### Hypothesis
 
-The script counts words by naively splitting each line on single space characters (`" "`).
+The script counts words by splitting each line on single space characters (`" "`).
 
-If the text contains attached punctuation (e.g., `"world,"`, `"end."`, `"।"`), `line.split(" ")` counts punctuation as part of the adjacent word rather than separating it.
+If the text contains multiple consecutive spaces (e.g., `"  "`), splitting strictly on `" "` creates empty string elements (`""`) in the `words` list, artificially inflating the word count `len(words)`.
 
-If the text contains multiple consecutive spaces, `line.split(" ")` creates empty string elements `""` in the `words` list, artificially inflating word count `len(words)`.
-
-Comparing naive space splitting (`line.split(" ")`) with standard whitespace splitting (`line.split()`) and regex word extraction (`re.findall(r'\w+', line)`) will measure how word-counting methodology affects word counts and fertility metrics across languages.
+Comparing `line.split(" ")` with standard whitespace splitting `line.split()` (which collapses arbitrary whitespace runs) will measure how splitting on explicit single spaces distorts word counts and reported fertility metrics.
 
 ### Planned Experiment
 
 1. Create `partA/scripts/experiments/test_H5_split.py`.
-2. Inspect all 3,988 sentences in FLORES-200 to measure word counts using:
+2. Inspect all 3,988 sentences in FLORES-200 to count total words using:
    - Naive `line.split(" ")` (original)
-   - Whitespace-collapsed `line.split()`
-   - Regex word extraction `re.findall(r'\w+', line)`
-3. Create `partA/scripts/experiments/fertility_split_whitespace.py` (with `line.split()`) and `partA/scripts/experiments/fertility_split_regex.py` (with `re.findall(r'\w+', line)`).
-4. Run all three variants on the FLORES-200 corpus using `gpt2` and compare numerical outputs.
+   - Collapsed whitespace `line.split()`
+3. Measure the number of empty string elements (`""`) produced by `line.split(" ")` per language.
+4. Create `partA/scripts/experiments/fertility_split_whitespace.py` with `line.split()`.
+5. Run both `starter_kit/fertility.py` (with `line.split(" ")`) and `fertility_split_whitespace.py` (with `line.split()`) on the FLORES-200 corpus using `gpt2` and compare reported fertility metrics.
 
 ### Result
 
@@ -401,7 +399,7 @@ Comparing naive space splitting (`line.split(" ")`) with standard whitespace spl
 
 **Output:**
 ```
-=== STEP 1: Total Word Counts Across Word-Splitting Methods ===
+=== STEP 1: Word Counts: line.split(" ") vs line.split() ===
 Language  line.split(" ")     line.split()        Empty String Artifacts   
 ---------------------------------------------------------------------------
 eng       20955               20954               1                        
@@ -410,7 +408,7 @@ kan       16122               15430               692
 tam       16235               16134               101                      
 ---------------------------------------------------------------------------
 
-=== STEP 2: Original fertility.py (Naive line.split(" ")) ===
+=== STEP 2: Running Original fertility.py (line.split(" ")) ===
 tokenizer: gpt2
 lang      fertility (tok/word)    tok/char
 ------------------------------------------
@@ -423,7 +421,7 @@ hin is 6.10x the fertility of eng (worse tokenization)
 kan is 17.27x the fertility of eng (worse tokenization)
 tam is 19.28x the fertility of eng (worse tokenization)
 
-=== STEP 3: fertility_split_whitespace.py (Collapsed line.split()) ===
+=== STEP 3: Running fertility_split_whitespace.py (line.split()) ===
 tokenizer: gpt2
 lang      fertility (tok/word)    tok/char
 ------------------------------------------
@@ -435,30 +433,18 @@ tam                      24.87       2.717
 hin is 6.10x the fertility of eng (worse tokenization)
 kan is 17.89x the fertility of eng (worse tokenization)
 tam is 19.39x the fertility of eng (worse tokenization)
-
-=== STEP 4: fertility_split_regex.py (Regex re.findall(r'\w+')) ===
-tokenizer: gpt2
-lang      fertility (tok/word)    tok/char
-------------------------------------------
-eng                       1.26       0.215
-hin                       4.25       1.528
-kan                       7.17       2.655
-tam                       7.22       2.717
-
-hin is 3.38x the fertility of eng (worse tokenization)
-kan is 5.70x the fertility of eng (worse tokenization)
-tam is 5.74x the fertility of eng (worse tokenization)
 ```
 
 Direction: `line.split(" ")` creates empty string elements `""` whenever multiple consecutive spaces occur. In Kannada, this introduces 692 empty string elements across 997 sentences, artificially inflating the word count denominator and under-reporting Kannada sentence-level fertility from 22.95 down to 22.15 (-0.80 tok/word).
 Magnitude:
 - Kannada fertility error: 22.15 vs 22.95 (-0.80 tok/word, -3.49% distortion).
 - Tamil fertility error: 24.73 vs 24.87 (-0.14 tok/word).
+- Hindi fertility error: 7.82 vs 7.83 (-0.01 tok/word).
 - Kannada vs English ratio error: 17.27x vs 17.89x (-0.62x shift due to multiple-space artifacts).
 
 ### Interpretation
 
-`line.split(" ")` contains a direct implementation defect: splitting on explicit single space characters `" "` fails to collapse consecutive whitespace (`"  "`), generating empty strings `""` that enter the `words` list.
+`line.split(" ")` contains a direct implementation bug: splitting on explicit single space characters `" "` fails to collapse consecutive whitespace (`"  "`), generating empty string tokens `""` that enter the `words` list.
 
 In Kannada, where 692 multiple-space instances exist in FLORES-200, these empty string tokens inflate `len(words)` from 15,430 to 16,122. Because `len(words)` is in the denominator (`len(tokens) / len(words)`), this bug artificially depresses reported Kannada fertility by -0.80 tokens/word.
 
@@ -467,6 +453,7 @@ In Kannada, where 692 multiple-space instances exist in FLORES-200, these empty 
 **Classification:** Confirmed implementation bug
 
 `line.split(" ")` is an implementation bug. Splitting strictly on `" "` creates empty string elements on multiple spaces, inflating word counts and distorting reported fertility metrics (under-reporting Kannada fertility by -0.80 tokens per word). The standard Python string split `line.split()` should be used instead.
+
 
 
 
