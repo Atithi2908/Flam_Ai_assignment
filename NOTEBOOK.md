@@ -194,4 +194,74 @@ Because the corpus is already clean, `line = raw.strip()` does not modify any co
 
 On a clean parallel evaluation corpus like FLORES-200, `line = raw.strip()` serves as normal file reading hygiene (removing trailing newlines) without altering sentence text. Calling `raw.strip()` a bug on this corpus would be incorrect.
 
+---
+
+## H3 – Empty Line Handling
+
+### Observation
+
+Lines 46–47 of `starter_kit/fertility.py` contain:
+```python
+if not line:
+    continue
+```
+inside `read_lines(path)`. If `line` (after `raw.strip()`) is empty (`""`), it is skipped and not appended to `lines`.
+
+### Hypothesis
+
+If the evaluation corpus contains blank/empty lines, `if not line: continue` filters them out, preventing zero-character and zero-word sentences from being passed to `analyze()`.
+
+If the evaluation corpus contains no empty lines, `if not line: continue` has zero effect on line count or metric calculations.
+
+If an empty line were passed to `analyze()`, `len(tokens) / chars` would attempt `0 / 0`, resulting in a `ZeroDivisionError`. Thus, filtering empty lines protects against crashes if messy corpora are read.
+
+### Planned Experiment
+
+1. Create `partA/scripts/experiments/test_H3_empty_lines.py`.
+2. Scan all four FLORES-200 corpus files (`eng_Latn.txt`, `hin_Deva.txt`, `kan_Knda.txt`, `tam_Taml.txt`) to count:
+   - Total raw lines in file
+   - Number of non-empty lines (`len(line.strip()) > 0`)
+   - Number of empty/blank lines (`len(line.strip()) == 0`)
+3. Test what happens if an empty line is included in `analyze()` to verify if `ZeroDivisionError` occurs.
+4. Report whether empty line handling affects the FLORES-200 evaluation corpus.
+
+### Result
+
+**Command executed:**
+`.venv\Scripts\python partA/scripts/experiments/test_H3_empty_lines.py`
+
+**Output:**
+```
+Language  Total Raw Lines   Non-Empty Lines   Empty Lines    
+-------------------------------------------------------------
+eng       997               997               0              
+hin       997               997               0              
+kan       997               997               0              
+tam       997               997               0              
+-------------------------------------------------------------
+Total empty lines across all corpora: 0
+
+--- Testing empty line behavior in analyze() ---
+Line: '' | Chars: 0 | Words: [''] (count=1) | Tokens: [] (count=0)
+Fertility (len(tokens)/len(words)): 0.0
+Caught expected ZeroDivisionError during tpc calculation: division by zero
+```
+
+Direction: No change on evaluation corpus.
+Magnitude: 0 empty lines out of 3,988 lines; 0 difference in line counts or metric calculations.
+
+### Interpretation
+
+Across all 4 language sub-corpora of FLORES-200, there are exactly 0 blank or empty lines. Therefore, `if not line: continue` filters 0 lines and has no numerical effect on the evaluated metrics.
+
+Furthermore, isolated testing of `analyze()` demonstrates that if an unskipped empty line were processed, `chars = len("") = 0` would trigger a `ZeroDivisionError` (`len(tokens) / chars`). Thus, `if not line: continue` serves as protective input validation against malformed or messy datasets.
+
+### Revision
+
+**Classification:** Harmless
+
+`if not line: continue` is standard defensive input validation that prevents runtime crashes (`ZeroDivisionError`) on empty lines. On the clean FLORES-200 evaluation corpus, it changes 0 lines. Flagging it as a bug would be incorrect.
+
+
+
 
