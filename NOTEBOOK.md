@@ -536,9 +536,10 @@ However, because macro-averaging elevates fertility across all languages in simi
 
 ### Revision
 
-**Classification:** Harmless
+**Classification:** Methodological choice under investigation
 
-Sentence-level macro-averaging is a valid aggregation choice. While mathematically distinct from corpus-level micro-averaging, its effect on relative cross-language fertility ratios is minimal (<1.5% shift). Calling it a bug would be incorrect.
+Sentence-level macro-averaging (`sum(per_line_fertility) / n`) is mathematically distinct from corpus-level micro-averaging (`total_tokens / total_words`). While the numerical effect on relative cross-language ratios in FLORES-200 is small (<1.5%), whether this matches the intended metric definition depends on how fertility is defined and interpreted in the intern's report (`REPORT_v0.md`).
+
 
 
 
