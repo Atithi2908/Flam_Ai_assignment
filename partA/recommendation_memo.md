@@ -46,3 +46,9 @@ Before establishing production traffic routing rules, system capacity budgets, o
 ## Biggest Caveat
 
 The single most critical limitation of this analysis is that it measures offline token sequence lengths rather than end-to-end inference hardware performance. Token sequence volume is a proxy for serving cost, but actual production overhead—including prefill latency, generation decode throughput, KV-cache memory bandwidth, and dollar-per-query cost under dynamic batching—depends on the specific LLM model architecture and GPU hardware deployed. Production deployment and routing decisions must validate token sequence ratios against hardware benchmarks run on real prompt distributions before allocating production infrastructure capacity.
+
+---
+
+## Production Metric to Monitor
+
+Engineering teams should monitor **Average Token Volume per Request (`tokens / request`)** grouped by language in production telemetry. This metric directly reflects operational serving costs because API billing, GPU memory allocation, and prefill/generation compute are strictly proportional to the total token count processed per request payload. Monitoring `tokens / request` is far superior to monitoring tokens per word because it holds the user request constant, eliminating word-count variability across languages and directly providing the sequence length data required for context window budgeting, load balancing, and auto-scaling rules.
