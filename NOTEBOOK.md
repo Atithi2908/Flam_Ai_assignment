@@ -552,11 +552,10 @@ Sentence-level macro-averaging (`sum(per_line_fertility) / n`) is mathematically
 
 ### Hypothesis
 
-If `tokens / words` is used to compare serving cost per request across languages, it conceptually assumes that space-delimited words in different languages carry equal semantic payload.
+This experiment addresses two separate conceptual questions:
 
-Because agglutinative/inflected languages (like Kannada, Tamil, Hindi) combine case markers, prepositions, and inflections into single space-delimited words (resulting in fewer words per sentence than English), `tokens / words` distorts semantic efficiency.
-
-Furthermore, if high token count in `gpt2` is an artifact of an English-centric vocabulary rather than an inherent "property of the script", evaluating a multilingual tokenizer (such as `xlm-roberta-base`) on identical parallel text will demonstrate that tokenizer vocabulary coverage—not script property—determines token overhead.
+1. **Question 1 (Serving Cost Metric):** Does tokens-per-word accurately represent cross-language serving cost per request on parallel text, or does the conclusions about serving cost depend on the choice of evaluation metric (tokens per word vs tokens per sentence)?
+2. **Question 2 (Root Cause):** Is the high Indic token overhead observed with GPT-2 an inherent property of Indic scripts, or does it depend on the tokenizer vocabulary?
 
 ### Planned Experiment
 
@@ -566,9 +565,9 @@ Furthermore, if high token count in `gpt2` is an artifact of an English-centric 
    - `hf:xlm-roberta-base` (Multilingual BPE tokenizer)
 3. Measure for each language and tokenizer:
    - Total words, total characters, total tokens
-   - Tokens per parallel sentence (`total_tokens / 997`) to measure true per-request semantic cost multiplier
+   - Tokens per parallel sentence (`total_tokens / 997`) to measure per-request token volume
    - Tokens per word (`fertility`) and tokens per character (`tok/char`)
-4. Compare whether `tokens / words` accurately predicts semantic serving cost, and test if high Indic tokenization overhead persists across a multilingual tokenizer.
+4. Compare how metrics and cross-language overhead change across tokenizers.
 
 ### Result
 
@@ -594,25 +593,29 @@ kan     997         15430       39617       39.74          2.57              0.3
 tam     997         16134       39113       39.23          2.42              0.268       1.33x               
 ```
 
-Direction: Under an Indic-supported multilingual tokenizer (`xlm-roberta-base`), the per-request token ratio of Hindi vs English drops from **7.19x** down to **1.24x**, Kannada drops from **13.10x** down to **1.34x**, and Tamil drops from **14.88x** down to **1.33x**.
+Direction: Under `xlm-roberta-base`, the measured token overhead for Indic languages decreases significantly compared to `gpt2`. Total Hindi tokens drop from 191,842 to 36,637 (80.9% reduction), Kannada from 349,802 to 39,617 (88.7% reduction), and Tamil from 397,189 to 39,113 (90.1% reduction).
 Magnitude:
-- Hindi total tokens: 191,842 (`gpt2`) $\rightarrow$ 36,637 (`xlm-roberta-base`) (**80.9% reduction in tokens**).
-- Kannada total tokens: 349,802 (`gpt2`) $\rightarrow$ 39,617 (`xlm-roberta-base`) (**88.7% reduction in tokens**).
-- Tamil total tokens: 397,189 (`gpt2`) $\rightarrow$ 39,113 (`xlm-roberta-base`) (**90.1% reduction in tokens**).
-- Per-sentence serving cost overhead vs English: Hindi is **1.24x** (not 6x or 7x), Kannada is **1.34x**, Tamil is **1.33x**.
+- Hindi per-sentence token ratio vs English: 7.19x (`gpt2`) $\rightarrow$ 1.24x (`xlm-roberta-base`).
+- Kannada per-sentence token ratio vs English: 13.10x (`gpt2`) $\rightarrow$ 1.34x (`xlm-roberta-base`).
+- Tamil per-sentence token ratio vs English: 14.88x (`gpt2`) $\rightarrow$ 1.33x (`xlm-roberta-base`).
 
 ### Interpretation
 
-The experiment disproves both core claims made in `REPORT_v0.md`:
+The experiment shows that the measured token overhead depends strongly on the tokenizer being evaluated. Replacing GPT-2 with the multilingual tokenizer `xlm-roberta-base` reduces Indic token counts by approximately 80–90% while evaluating the exact same parallel corpus. This indicates that the observed token overhead is not determined solely by the writing system.
 
-1. **Root Cause Analysis (Script Property vs Tokenizer Vocabulary):** The intern claimed high Indic token overhead is a "property of the script, not the tokenizer". Evaluating `xlm-roberta-base` on identical parallel text reduces Indic token counts by 80–90%, proving that high token counts in `gpt2` are caused by vocabulary omission (byte-fallback encoding in an English-centric model), NOT an inherent property of Indic scripts.
-2. **Serving Cost Equivalence (tok/word vs per-request payload):** Equating `tokens / words` (fertility) with "serving cost per request" is conceptually flawed. `tok/word` measures subword splits per space-delimited token. Because Indic languages are morphologically rich and agglutinative, 1 word in Kannada/Tamil expresses content that requires multiple words in English. Measuring tokens per parallel sentence shows that serving Hindi costs **1.24x** more per request than English under a multilingual model, not 6x.
+Regarding serving cost, the measurements show that:
+- tokens per word changes substantially across tokenizers (e.g., Hindi fertility drops from 7.80 to 1.49),
+- tokens per sentence (parallel requests) changes much less under a multilingual tokenizer (Hindi is 1.24x English per sentence),
+- therefore, conclusions about serving cost depend on both the tokenizer selected and the evaluation metric used.
 
 ### Revision
 
 **Classification:** Conceptual problem
 
-The implementation of `tokens / words` is executed correctly in code, but using `tok/word` as a proxy for cross-lingual serving cost is conceptually wrong. `tok/word` ignores morphological differences between languages and mistakes tokenizer vocabulary deficit for an inherent script property.
+The implementation correctly computes the chosen metric (tokens per word), but the report over-interprets this metric when drawing conclusions about serving cost and script properties.
+
+The experiment demonstrates that changing only the tokenizer dramatically changes the measured overhead while evaluating the same parallel corpus. Therefore, attributing the observed overhead solely to the writing system is not supported by the experimental evidence.
+
 
 
 
