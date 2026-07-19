@@ -825,6 +825,42 @@ Initially, the difference between total throughput and goodput was treated as a 
 
 Evaluations of LLM serving capacity must use generation throughput (goodput) rather than total token throughput. Counting prefill tokens creates a false illusion of high throughput on long prompts and masks severe generation latency penalties.
 
+---
+
+# B4 – Serving Stack Validation Metric
+
+## Objective
+
+Identify the single metric or counter from the serving engine stack that directly validates the B2 preemption thrashing mechanism, justify why it is superior to alternative metrics, and specify its expected values under capacity saturation.
+
+## Observation
+
+Analyzing `bench_log.csv` showed that several metrics change when throughput drops beyond batch 24: `kv_cache_util` plateaus at 0.97, `itl_ms_p50` increases from 96.07 ms to 101.79 ms, `wall_clock_s` inflates from 61.16 s to 151.41 s, and `preempted_seqs` spikes from 0 to 7 (batch 32) and 23 (batch 48).
+
+## Hypothesis
+
+The cumulative sequence preemption counter (`vllm:num_preemptions_total` / `preempted_seqs`) is the single definitive metric that proves the B2 mechanism because it directly counts scheduler eviction events caused by KV-cache exhaustion, whereas latency or memory utilization metrics can be ambiguous.
+
+## Investigation
+
+Evaluated three candidate metrics:
+1. `kv_cache_util`: Rejected as primary proof because high utilization (97%) merely indicates efficient pool allocation, not necessarily thrashing or failure.
+2. `itl_ms_p50` / `e2e_ms_p95`: Rejected because latency inflation can stem from general memory bandwidth saturation or batching overhead rather than eviction.
+3. `vllm:num_preemptions_total` (`preempted_seqs`): Selected as the primary metric because it uniquely isolates engine eviction events.
+
+## Validation
+
+The benchmark log validates this selection: `preempted_seqs` remains strictly 0 for batch sizes 4 to 24 (where memory fits), and exhibits a sharp step-function jump to 7 (batch 32) and 23 (batch 48) exactly where throughput drops by 19.2%.
+
+## Revision
+
+Initially considered recommending a composite metric combining `kv_cache_util` and ITL. Refined the choice to a single counter (`vllm:num_preemptions_total`) to meet the prompt's requirement for a single unambiguous engine counter.
+
+## Key Takeaway
+
+Engine-level preemption counters provide definitive, unambiguous proof of KV-cache memory over-commitment, distinguishing true memory thrashing from general compute or bandwidth slowdowns.
+
+
 
 
 
