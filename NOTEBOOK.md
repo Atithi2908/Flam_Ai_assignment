@@ -540,6 +540,82 @@ However, because macro-averaging elevates fertility across all languages in simi
 
 Sentence-level macro-averaging (`sum(per_line_fertility) / n`) is mathematically distinct from corpus-level micro-averaging (`total_tokens / total_words`). While the numerical effect on relative cross-language ratios in FLORES-200 is small (<1.5%), whether this matches the intended metric definition depends on how fertility is defined and interpreted in the intern's report (`REPORT_v0.md`).
 
+---
+
+## H7 – Conceptual Metric Audit
+
+### Observation
+
+`starter_kit/fertility.py` reports `fertility (tok/word)` and `tok/char`. In `starter_kit/REPORT_v0.md`, the intern uses these metrics to conclude:
+1. "Serving Hindi will cost us roughly 6x more per request than English."
+2. "Root cause: Hindi simply has more Unicode characters per word, so any tokenizer will struggle. This is a property of the script, not the tokenizer."
+
+### Hypothesis
+
+If `tokens / words` is used to compare serving cost per request across languages, it conceptually assumes that space-delimited words in different languages carry equal semantic payload.
+
+Because agglutinative/inflected languages (like Kannada, Tamil, Hindi) combine case markers, prepositions, and inflections into single space-delimited words (resulting in fewer words per sentence than English), `tokens / words` distorts semantic efficiency.
+
+Furthermore, if high token count in `gpt2` is an artifact of an English-centric vocabulary rather than an inherent "property of the script", evaluating a multilingual tokenizer (such as `xlm-roberta-base`) on identical parallel text will demonstrate that tokenizer vocabulary coverage—not script property—determines token overhead.
+
+### Planned Experiment
+
+1. Create `partA/scripts/experiments/test_H7_conceptual_metric.py`.
+2. Evaluate all 997 parallel aligned sentences across English, Hindi, Kannada, and Tamil in FLORES-200 under two tokenizers:
+   - `gpt2` (English-centric BPE tokenizer)
+   - `hf:xlm-roberta-base` (Multilingual BPE tokenizer)
+3. Measure for each language and tokenizer:
+   - Total words, total characters, total tokens
+   - Tokens per parallel sentence (`total_tokens / 997`) to measure true per-request semantic cost multiplier
+   - Tokens per word (`fertility`) and tokens per character (`tok/char`)
+4. Compare whether `tokens / words` accurately predicts semantic serving cost, and test if high Indic tokenization overhead persists across a multilingual tokenizer.
+
+### Result
+
+**Command executed:**
+`.venv\Scripts\python partA/scripts/experiments/test_H7_conceptual_metric.py`
+
+**Output:**
+```
+=== TOKENIZER: gpt2 ===
+Lang    Sentences   Words       Tokens      Tok/Sent       Tok/Word (Fert)   Tok/Char    Sent Ratio vs Eng   
+---------------------------------------------------------------------------------------------------------
+eng     997         20954       26696       26.78          1.27              0.213       1.00x (base)        
+hin     997         24607       191842      192.42         7.80              1.529       7.19x               
+kan     997         15430       349802      350.85         22.67             2.655       13.10x              
+tam     997         16134       397189      398.38         24.62             2.718       14.88x              
+
+=== TOKENIZER: hf:xlm-roberta-base ===
+Lang    Sentences   Words       Tokens      Tok/Sent       Tok/Word (Fert)   Tok/Char    Sent Ratio vs Eng   
+---------------------------------------------------------------------------------------------------------
+eng     997         20954       29495       29.58          1.41              0.236       1.00x (base)        
+hin     997         24607       36637       36.75          1.49              0.292       1.24x               
+kan     997         15430       39617       39.74          2.57              0.301       1.34x               
+tam     997         16134       39113       39.23          2.42              0.268       1.33x               
+```
+
+Direction: Under an Indic-supported multilingual tokenizer (`xlm-roberta-base`), the per-request token ratio of Hindi vs English drops from **7.19x** down to **1.24x**, Kannada drops from **13.10x** down to **1.34x**, and Tamil drops from **14.88x** down to **1.33x**.
+Magnitude:
+- Hindi total tokens: 191,842 (`gpt2`) $\rightarrow$ 36,637 (`xlm-roberta-base`) (**80.9% reduction in tokens**).
+- Kannada total tokens: 349,802 (`gpt2`) $\rightarrow$ 39,617 (`xlm-roberta-base`) (**88.7% reduction in tokens**).
+- Tamil total tokens: 397,189 (`gpt2`) $\rightarrow$ 39,113 (`xlm-roberta-base`) (**90.1% reduction in tokens**).
+- Per-sentence serving cost overhead vs English: Hindi is **1.24x** (not 6x or 7x), Kannada is **1.34x**, Tamil is **1.33x**.
+
+### Interpretation
+
+The experiment disproves both core claims made in `REPORT_v0.md`:
+
+1. **Root Cause Analysis (Script Property vs Tokenizer Vocabulary):** The intern claimed high Indic token overhead is a "property of the script, not the tokenizer". Evaluating `xlm-roberta-base` on identical parallel text reduces Indic token counts by 80–90%, proving that high token counts in `gpt2` are caused by vocabulary omission (byte-fallback encoding in an English-centric model), NOT an inherent property of Indic scripts.
+2. **Serving Cost Equivalence (tok/word vs per-request payload):** Equating `tokens / words` (fertility) with "serving cost per request" is conceptually flawed. `tok/word` measures subword splits per space-delimited token. Because Indic languages are morphologically rich and agglutinative, 1 word in Kannada/Tamil expresses content that requires multiple words in English. Measuring tokens per parallel sentence shows that serving Hindi costs **1.24x** more per request than English under a multilingual model, not 6x.
+
+### Revision
+
+**Classification:** Conceptual problem
+
+The implementation of `tokens / words` is executed correctly in code, but using `tok/word` as a proxy for cross-lingual serving cost is conceptually wrong. `tok/word` ignores morphological differences between languages and mistakes tokenizer vocabulary deficit for an inherent script property.
+
+
+
 
 
 
