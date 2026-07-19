@@ -70,13 +70,33 @@ The relative token overhead of Indic languages compared to English changes by or
 
 ---
 
-### 4. Impact on Traffic Routing and Serving Decisions
+## Selecting the Routing Metric
 
-The experimental measurements demonstrate that conclusions regarding traffic routing and serving infrastructure costs depend fundamentally on the tokenizer being evaluated.
+### Recommended Metric: Tokens per Request (Tokens per Sentence)
 
-If evaluation is restricted to GPT-2, the data suggests that serving Indic requests requires 7x to 15x more token throughput per parallel request than English. However, evaluating XLM-R on the identical parallel corpus demonstrates that Indic per-sentence token volume is only **1.24x to 1.34x** higher than English.
+To drive traffic routing, capacity planning, and serving-cost infrastructure decisions, we recommend **Tokens per Parallel Request / Sentence** (`tokens / sentence`) as the single primary operational metric.
 
-Consequently, routing recommendations or capacity budgets built on GPT-2 measurements do not generalize to other tokenizers. System architecture decisions regarding multilingual routing must evaluate the specific production tokenizer deployed.
+---
+
+### Production & Engineering Justification
+
+1. **Direct Alignment with Inference & API Billing Costs:**
+   LLM serving infrastructure costs—including API pricing, GPU prefill computation, KV-cache memory allocation, and decode latency—are strictly determined by total token sequence length per request payload. System throughput and hardware utilization scale directly with total tokens per request, making `tokens / sentence` a direct reflection of production resource consumption.
+
+2. **Semantic Payload Consistency Across Languages:**
+   A user request represents a complete semantic task or query. Measuring tokens per parallel sentence holds the semantic payload constant across languages. This provides a unified operational baseline for comparing how much compute capacity a request consumes regardless of the target language.
+
+3. **Context Window & Memory Budgeting:**
+   GPU memory allocation for context windows, batch size limits, and KV cache sizing are defined in terms of max token sequence length. `tokens / sentence` directly informs context length limits and batch density planning, whereas per-word metrics cannot be translated into memory bounds without knowing word counts.
+
+---
+
+### Why Tokens per Sentence is Superior to Tokens per Word
+
+* **Eliminates Denominator Noise Across Languages:** `tokens / word` divides token volume by space-delimited string counts, which vary substantially across parallel translations (20,954 English words vs 15,430 Kannada words in FLORES-200). `tokens / word` introduces artificial variance into capacity models because the word denominator itself shrinks or expands across languages.
+* **Prevents Misleading Infrastructure Capital Allocation:** Relying on `tokens / word` distorts capacity projections. For instance, under GPT-2, `tokens / word` suggests a 17.27x cost multiplier for Kannada (22.15 vs 1.28), whereas the actual per-request token volume multiplier is 13.10x under GPT-2 and drops to **1.34x** under an Indic-supported model like XLM-R.
+* **Operational Simplicity:** Load balancers, API gateways, and serving frameworks track token throughput and request sequence lengths natively. `tokens / sentence` integrates directly into standard observability and auto-scaling telemetry without requiring text tokenization/word-counting middleware at the gateway layer.
+
 
 
 
