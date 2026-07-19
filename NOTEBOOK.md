@@ -791,6 +791,41 @@ An initial explanation considered whether the throughput drop was caused by memo
 
 Configuring engine admission control (`max_num_seqs = 24`) caps active sequence concurrency at physical memory limits, completely eliminating preemption thrashing, increasing system throughput by +23.8% over unconstrained batching, and reducing end-to-end latency by 34.3%.
 
+---
+
+# B3 – Goodput Reconciliation & Audit
+
+## Objective
+
+Audit `REPORT_v0.md` to identify the specific metric misinterpretation in `bench_log.csv`, derive true generation throughput ("goodput") for the batch-24 long-prompt run using two independent calculation methods, prove their mathematical equivalence, and establish what `REPORT_v0.md` should have concluded.
+
+## Observation
+
+`REPORT_v0.md` claimed long prompts had superior throughput (1311.4 vs 883.2 tok/s at batch 16) and recommended scaling linearly to batch 48 (~3200 tok/s). However, examining `bench_log.csv` showed that long prompt runs spend 87.5% of their total sequence length in the prompt phase (`prompt_len = 3584`, `gen_len = 512`), while short prompt runs spend only 66.7% (`prompt_len = 512`, `gen_len = 256`).
+
+## Hypothesis
+
+The intern misinterpreted `reported_tok_s` (which counts both prompt and output tokens) as generation throughput. Because prompt tokens are processed rapidly during prefill, counting prefill tokens artificially inflates reported throughput for long prompts. Calculating true goodput ($\text{generated tokens} / t_{\text{wall}}$) will reveal that long prompts are actually slower at generating output tokens than short prompts.
+
+## Investigation
+
+1. **Method 1 (Direct Output Calculation):** Calculated goodput directly as total generated output tokens divided by wall-clock time ($24 \times 512 / 61.16\text{ s} = 200.92\text{ gen tok/s}$).
+2. **Method 2 (De-inflating `reported_tok_s`):** Multiplied `reported_tok_s` ($1607.4$) by the output token fraction ($512 / 4096 = 0.125$) to obtain $200.92\text{ gen tok/s}$.
+3. **Equivalence Proof:** Demonstrated algebraically that Method 2 reduces to Method 1 by canceling out the total sequence length term ($L_{\text{prompt}} + L_{\text{gen}}$).
+
+## Validation
+
+Comparing goodput at batch 16 confirmed the hypothesis: short prompts achieve $294.46\text{ gen tok/s}$, while long prompts achieve only $163.94\text{ gen tok/s}$ ($44.3\%$ slower). Long prompts spend 87.5% of their tokens in the compute-bound prefill phase (inflating `reported_tok_s`), but suffer from memory-bandwidth bottlenecks during decode. Furthermore, at batch 48, goodput drops to $162.31\text{ gen tok/s}$ (-19.2% from peak) due to 23 preempted sequences thrashing memory.
+
+## Revision
+
+Initially, the difference between total throughput and goodput was treated as a minor reporting detail. The investigation proved it is a fundamental metric misinterpretation that completely inverted the intern's conclusions regarding prompt length efficiency and throughput scaling.
+
+## Key Takeaway
+
+Evaluations of LLM serving capacity must use generation throughput (goodput) rather than total token throughput. Counting prefill tokens creates a false illusion of high throughput on long prompts and masks severe generation latency penalties.
+
+
 
 
 
