@@ -454,6 +454,94 @@ In Kannada, where 692 multiple-space instances exist in FLORES-200, these empty 
 
 `line.split(" ")` is an implementation bug. Splitting strictly on `" "` creates empty string elements on multiple spaces, inflating word counts and distorting reported fertility metrics (under-reporting Kannada fertility by -0.80 tokens per word). The standard Python string split `line.split()` should be used instead.
 
+---
+
+## H6 – Averaging Strategy
+
+### Observation
+
+Lines 56–67 of `starter_kit/fertility.py` compute fertility and tok/char as an unweighted sentence-level macro-average:
+```python
+per_line_fertility.append(len(tokens) / len(words))
+per_line_tpc.append(len(tokens) / chars)
+...
+return sum(per_line_fertility) / n, sum(per_line_tpc) / n
+```
+This averages per-line ratios (`len(tokens) / len(words)`) across all sentences $n$.
+
+### Hypothesis
+
+The script computes fertility using sentence-level macro-averaging (mean of ratios: $\frac{1}{n} \sum \frac{\text{tokens}_i}{\text{words}_i}$).
+
+Because the mean of ratios is mathematically not equal to the ratio of totals ($\frac{\sum \text{tokens}}{\sum \text{words}}$), sentence-level averaging gives equal weight to short and long sentences regardless of word count.
+
+Comparing sentence-level macro-averaging with corpus-level micro-averaging (`total_tokens / total_words` and `total_tokens / total_chars`) will measure whether sentence-level averaging introduces mathematical skew or alters reported fertility metrics and cross-language comparative ratios.
+
+### Planned Experiment
+
+1. Create `partA/scripts/experiments/test_H6_averaging.py`.
+2. Create `partA/scripts/experiments/fertility_corpus_avg.py` which computes corpus-level micro-averages (`sum(all_tokens) / sum(all_words)` and `sum(all_tokens) / sum(all_chars)`).
+3. Run both `starter_kit/fertility.py` (sentence-level macro-average) and `fertility_corpus_avg.py` (corpus-level micro-average) on the FLORES-200 corpus using `gpt2`.
+4. Measure and compare reported fertility (tok/word), tok/char, and cross-language comparative ratios numerically.
+
+### Result
+
+**Command executed:**
+`.venv\Scripts\python partA/scripts/experiments/test_H6_averaging.py`
+
+**Output:**
+```
+=== STEP 1: Original fertility.py (Sentence-Level Macro-Average) ===
+tokenizer: gpt2
+lang      fertility (tok/word)    tok/char
+------------------------------------------
+eng                       1.28       0.215
+hin                       7.82       1.528
+kan                      22.15       2.655
+tam                      24.73       2.717
+
+hin is 6.10x the fertility of eng (worse tokenization)
+kan is 17.27x the fertility of eng (worse tokenization)
+tam is 19.28x the fertility of eng (worse tokenization)
+
+=== STEP 2: fertility_corpus_avg.py (Corpus-Level Micro-Average) ===
+tokenizer: gpt2
+lang      fertility (tok/word)    tok/char
+------------------------------------------
+eng                       1.27       0.213
+hin                       7.79       1.529
+kan                      21.70       2.655
+tam                      24.46       2.718
+
+hin is 6.12x the fertility of eng (worse tokenization)
+kan is 17.03x the fertility of eng (worse tokenization)
+tam is 19.20x the fertility of eng (worse tokenization)
+```
+
+Direction: Sentence-level macro-averaging (`sum(per_line_fertility) / n`) produces slightly higher fertility numbers across all languages than corpus-level micro-averaging (`total_tokens / total_words`) because short sentences with higher per-word ratios receive equal weight to long sentences.
+Magnitude:
+- English fertility shift: 1.28 $\rightarrow$ 1.27 (-0.01 tok/word)
+- Hindi fertility shift: 7.82 $\rightarrow$ 7.79 (-0.03 tok/word)
+- Kannada fertility shift: 22.15 $\rightarrow$ 21.70 (-0.45 tok/word, -2.03%)
+- Tamil fertility shift: 24.73 $\rightarrow$ 24.46 (-0.27 tok/word, -1.09%)
+- Hindi vs English ratio shift: 6.10x $\rightarrow$ 6.12x (+0.02x)
+- Kannada vs English ratio shift: 17.27x $\rightarrow$ 17.03x (-0.24x)
+- Tamil vs English ratio shift: 19.28x $\rightarrow$ 19.20x (-0.08x)
+
+### Interpretation
+
+Sentence-level macro-averaging weights every sentence equally regardless of sentence length, slightly elevating absolute fertility figures compared to corpus-wide totals.
+
+However, because macro-averaging elevates fertility across all languages in similar proportions, the resulting cross-lingual comparative ratios remain nearly identical (Hindi/English ratio changes from 6.10x to 6.12x; Kannada from 17.27x to 17.03x; Tamil from 19.28x to 19.20x).
+
+### Revision
+
+**Classification:** Harmless
+
+Sentence-level macro-averaging is a valid aggregation choice. While mathematically distinct from corpus-level micro-averaging, its effect on relative cross-language fertility ratios is minimal (<1.5% shift). Calling it a bug would be incorrect.
+
+
+
 
 
 
