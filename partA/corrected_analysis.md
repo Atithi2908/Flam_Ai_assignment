@@ -11,27 +11,28 @@
 
 ### 1. Tokens per Whitespace Word
 
-* **What quantity remains constant:** The individual space-delimited string token (`" "`) within a specific corpus file.
-* **What question the metric answers:** How heavily a tokenizer fragments a single space-delimited word in a given language.
-* **What the metric is useful for:** Measuring local subword tokenization fragmentation per lexical unit within a single language.
-* **Limitations when comparing languages:** Words across different languages do not carry uniform information density. In the FLORES-200 evaluation corpus, the 997 parallel sentences contain 20,954 words in English but only 15,430 words in Kannada and 16,134 words in Tamil. Comparing tokens per word across languages compares unequal lexical units, which distorts cross-lingual comparisons.
+* **What quantity remains constant:** The individual space-delimited string token (`" "`) within a specific file.
+* **What question the metric answers:** How many subword tokens a tokenizer produces per space-delimited word in a given text file.
+* **What the metric is useful for:** Evaluating local subword tokenization fragmentation per space-delimited string unit within a single language.
+* **Limitations when comparing languages:** Parallel translations across languages contain different numbers of whitespace-delimited words. In the FLORES-200 parallel evaluation corpus, the 997 aligned sentences contain 20,954 words in English, 24,607 in Hindi, 15,430 in Kannada, and 16,134 in Tamil. Because the number of whitespace words differs across parallel texts, comparing tokens per word evaluates metrics over unequal denominators across languages.
 
 ---
 
 ### 2. Tokens per Parallel Sentence
 
-* **What quantity remains constant:** The underlying semantic message payload across parallel translated text (fixed at 997 aligned sentences per language).
-* **What question the metric answers:** How many subword tokens are generated to process a complete, semantically equivalent user request or prompt.
-* **What the metric is useful for:** Directly estimating per-request LLM serving cost, context window utilization, and total token payload volume across parallel multilingual requests.
-* **Limitations when comparing languages:** It requires aligned parallel corpora (or equivalent semantic prompt pairs) and does not reflect local subword fragmentation rates on unaligned single-language text.
+* **What quantity remains constant:** The parallel sentence unit across translated texts (fixed at 997 aligned sentences per language).
+* **What question the metric answers:** How many total subword tokens are generated to process a semantically equivalent sentence across different languages.
+* **What the metric is useful for:** Estimating per-request token volume and context length requirement when serving equivalent parallel requests.
+* **Limitations when comparing languages:** It requires aligned parallel corpora (or equivalent semantic sentence pairs) and does not reflect local subword fragmentation rates per whitespace word.
 
 ---
 
 ### Conclusion: Impact of Denominator Choice on Serving Cost Estimation
 
-The choice of denominator is critical when estimating serving infrastructure costs. 
+The choice of denominator changes the interpretation of cross-language token overhead.
 
-Evaluating serving cost using **tokens per whitespace word** scales subword fragmentation by a variable word-count denominator. Under GPT-2, this yields a misleading 17.85x ratio for Kannada (22.67 tok/word vs 1.27 tok/word in English).
+When using **tokens per whitespace word** as the denominator, cross-language comparisons yield much larger ratios (such as 22.67 tok/word for Kannada vs 1.27 for English under GPT-2) because the word-count denominator itself differs across parallel languages (15,430 words in Kannada vs 20,954 in English).
 
-Conversely, evaluating serving cost using **tokens per parallel sentence** measures actual token volume per request. When evaluated under a multilingual tokenizer (XLM-R), total tokens per sentence for Hindi (36.75), Kannada (39.74), and Tamil (39.23) are only **1.24x to 1.34x** higher than English (29.58). Selecting the sentence-level semantic payload as the denominator prevents severe overestimation of multilingual serving infrastructure costs.
+Conversely, **tokens per parallel sentence** holds the sentence request constant across languages. When evaluated under a multilingual tokenizer (XLM-R), total tokens per sentence for Hindi (36.75), Kannada (39.74), and Tamil (39.23) are 1.24x to 1.34x the token volume of English (29.58). Using tokens per sentence aligns more closely with estimating token volume for equivalent requests because it keeps the semantic request constant across languages.
+
 
