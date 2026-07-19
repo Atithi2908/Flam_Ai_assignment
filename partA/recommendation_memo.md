@@ -1,8 +1,8 @@
-# Multilingual Traffic Routing & Serving Cost Recommendation Memo
+# Multilingual Routing & Serving Cost Recommendation Memo
 
 ## Executive Summary
 
-The preliminary report suggested substantially higher serving costs for Indic-language traffic because it relied on a single English-centric tokenizer and normalized token counts per whitespace word. Our corrected analysis shows that both tokenizer choice and normalization strategy have a major impact on estimated cross-language token overhead. When evaluated with a production multilingual tokenizer, the additional token volume required for equivalent Indic-language requests is much smaller than originally reported. Accordingly, capacity planning, cost estimation, and traffic-routing decisions should be based on **tokens per request**, measured using the specific tokenizer deployed in production, rather than conclusions drawn from a single tokenizer evaluation.
+The preliminary report significantly overestimated Indic serving costs by evaluating an English-centric tokenizer (GPT-2) and normalizing per whitespace word. Our corrected systems analysis demonstrates that cross-language token overhead depends heavily on tokenizer selection and metric design: under a production multilingual tokenizer (XLM-R), per-request Indic token volume is only 1.24x to 1.34x that of English (+24% to +34%), rather than 6x to 20x. Consequently, traffic routing and infrastructure capacity models must be based on tokens per request using the production model tokenizer, rather than isolated single-tokenizer benchmarks.
 
 ---
 
@@ -19,38 +19,16 @@ Under a production multilingual tokenizer (XLM-R), the per-request token volume 
 
 ## Routing Recommendation
 
-### 1. Core Engineering Recommendation
-
-Standardize all multilingual traffic routing, capacity budgeting, and serving-cost models on **Tokens per Request** (`tokens / request`). 
-
-Do not apply static routing penalties or mandate separate model infrastructure based on token-per-word metrics or single-tokenizer benchmarks. When served via modern multilingual tokenizers, Indic language traffic incurs a modest **24% to 34%** token volume overhead relative to English—not a 600% to 2000% multiplier.
-
----
-
-### 2. Required Production Measurements Before Finalizing Routing Architecture
-
-Before establishing production traffic routing rules, system capacity budgets, or specialized model routing tiers, engineering teams should measure the following metrics in the target serving environment:
-
-1. **Target Model Tokenizer Benchmarking:**
-   Measure token sequence length distributions using the exact tokenizer deployed in production rather than proxy tokenizers.
-
-2. **Representative Production Payload Sampling:**
-   Evaluate token volume across representative production prompt samples (customer queries, system prompts, conversational inputs) rather than relying exclusively on static web corpora.
-
-3. **Request Sequence Length Ratios:**
-   Establish sequence length ratios between target language requests and English requests across percentiles to determine context window utilization and batch density limits.
-
-4. **Hardware-Level Resource & Cost Profiling:**
-   Profile prefill time, decode latency, KV-cache memory footprint, and dollar cost per 1M requests on target serving hardware to confirm physical resource consumption.
+Standardize all multilingual traffic routing, capacity budgeting, and serving-cost models on **Tokens per Request** (`tokens / sentence`). We recommend against applying static routing penalties or routing Indic traffic to separate specialized clusters, as Indic requests incur only a modest 24% to 34% token volume overhead under a multilingual model. Before deploying language-specific routing policies, engineering teams should validate token sequence lengths on real production prompt distributions using the exact tokenizer of the deployed model.
 
 ---
 
 ## Biggest Caveat
 
-The single most critical limitation of this analysis is that it measures offline token sequence lengths rather than end-to-end inference hardware performance. Token sequence volume is a proxy for serving cost, but actual production overhead—including prefill latency, generation decode throughput, KV-cache memory bandwidth, and dollar-per-query cost under dynamic batching—depends on the specific model architecture and GPU hardware deployed. Production deployment decisions must validate token sequence ratios against hardware benchmarks run on real prompt distributions before allocating infrastructure capacity.
+This analysis measures offline token sequence lengths rather than end-to-end inference hardware performance. Token volume serves as a proxy for serving cost, but actual production resource consumption—including latency, compute throughput, and billing—depends on the deployed LLM architecture and GPU hardware. Engineering leadership should validate token sequence ratios against hardware benchmarks on representative prompt workloads before committing infrastructure capacity.
 
 ---
 
-## Production Metric to Monitor
+## One Production Metric to Monitor
 
-Engineering teams should monitor **Average Token Volume per Request (`tokens / request`)** grouped by language in production telemetry. This metric directly reflects operational serving costs because API billing, GPU memory allocation, and prefill/generation compute are strictly proportional to the total token count processed per request payload. Monitoring `tokens / request` is far superior to monitoring tokens per word because it holds the user request constant, eliminating word-count variability across languages and directly providing the sequence length data required for context window budgeting, load balancing, and auto-scaling rules.
+Engineering teams should monitor **Average Tokens per Request (`tokens / request`)** grouped by language in production telemetry. This metric directly reflects serving costs because API billing and inference compute scale with request sequence length while avoiding whitespace word-count variance. If production telemetry reveals Indic per-request token overhead significantly exceeding the 24%–34% range measured here, it indicates that production prompt distributions or model tokenizers differ from this study, signaling that routing policies must be re-evaluated.
