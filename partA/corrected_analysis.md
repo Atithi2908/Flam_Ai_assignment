@@ -127,7 +127,12 @@ The experimental measurements demonstrate that several preliminary conclusions f
 
 * **Corpus & Prompt Distribution:** All measurements were conducted on parallel translated news/wiki sentences from FLORES-200. Real-world production workloads may feature different prompt length distributions, code-switching, or domain-specific vocabulary.
 * **Hardware & Runtime Scope:** This audit measures token sequence counts (`tok/word` and `tok/sent`). It does not measure end-to-end LLM inference latency, GPU memory bandwidth saturation, KV-cache utilization under PagedAttention, or actual dollars-per-query serving costs on specific hardware.
-* **Whitespace Artifacts in Word Splitting:** Splitting strings on explicit single space characters (`line.split(" ")`) creates empty string elements on text containing consecutive spaces (`"  "`), distorting word-level denominator counts in corpora with irregular spacing.
+---
+
+## Conclusion
+
+This audit demonstrates that cross-lingual token overhead is not an inherent property of writing systems, but rather a function of tokenizer vocabulary coverage and evaluation metric design. Evaluating the parallel FLORES-200 corpus reveals that replacing an English-centric tokenizer like GPT-2 with a multilingual tokenizer like XLM-R reduces Indic token counts by 80% to 90%, bringing per-request token volume overhead for Hindi, Kannada, and Tamil down to just 1.24x–1.34x relative to English. Furthermore, choosing **tokens per parallel request (tokens per sentence)** as the evaluation denominator—rather than tokens per whitespace word—holds the semantic request constant across languages and aligns directly with physical GPU memory, inference compute, and API billing limits. We conclude that production traffic routing and infrastructure capacity models must evaluate the specific production tokenizer deployed using tokens per request as the single operational metric.
+
 
 
 
