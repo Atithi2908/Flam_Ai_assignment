@@ -40,3 +40,9 @@ Before establishing production traffic routing rules, system capacity budgets, o
 
 4. **Hardware-Level Resource & Cost Profiling:**
    Profile prefill time, decode latency, KV-cache memory footprint under PagedAttention, and dollar cost per 1M requests on the target hardware (e.g., L4 / A100 GPUs) to confirm that physical serving costs scale proportionally with token volume.
+
+---
+
+## Biggest Caveat
+
+The single most critical limitation of this analysis is that it measures offline token sequence lengths rather than end-to-end inference hardware performance. Token sequence volume is a proxy for serving cost, but actual production overhead—including prefill latency, generation decode throughput, KV-cache memory bandwidth, and dollar-per-query cost under dynamic batching—depends on the specific LLM model architecture and GPU hardware deployed. Production deployment and routing decisions must validate token sequence ratios against hardware benchmarks run on real prompt distributions before allocating production infrastructure capacity.
