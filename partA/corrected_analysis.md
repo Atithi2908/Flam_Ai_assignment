@@ -109,7 +109,7 @@ Based strictly on the experimental measurements collected across 3,988 aligned p
 * **Multilingual Tokenizer Overhead:** When evaluated under an Indic-supported multilingual tokenizer (`xlm-roberta-base`), per-sentence token volume for Indic languages is **1.24x to 1.34x** that of English (Hindi: 36.75 tok/sent [1.24x]; Kannada: 39.74 tok/sent [1.34x]; Tamil: 39.23 tok/sent [1.33x] vs English: 29.58 tok/sent).
 * **Tokenizer Dependency:** High token overhead is strongly dependent on the tokenizer evaluated. Replacing GPT-2 with XLM-R reduces total Indic token volume by 80.9% in Hindi, 88.7% in Kannada, and 90.1% in Tamil on identical evaluation text.
 * **Metric Consistency:** `tokens / sentence` provides a stable operational denominator for evaluating total per-request token volume across parallel multilingual requests.
-* **Implementation Hygiene:** Preprocessing steps such as `random.seed(1337)`, whitespace stripping (`raw.strip()`), and empty line filtering (`if not line: continue`) have zero distorting effect on clean parallel evaluation data.
+
 
 ---
 
