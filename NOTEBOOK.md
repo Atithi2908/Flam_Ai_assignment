@@ -689,6 +689,39 @@ Revision
 
 For routing and serving-cost analysis, tokens per parallel sentence was selected as the primary operational metric because it aligns with the unit of inference processed by the serving system.
 
+---
+
+# A4 – Executive Recommendation Memo
+
+## Observation
+
+The corrected analysis showed that both tokenizer choice and the normalization denominator substantially affect estimated multilingual serving costs. GPT-2 suggested very large overheads for Indic languages, while XLM-R produced much smaller per-request differences.
+
+## Hypothesis
+
+An executive recommendation should focus on the operational metric that best reflects serving cost rather than implementation details or audit findings.
+
+## Planned Experiment
+
+Review the corrected analysis and identify:
+- the corrected headline numbers,
+- the routing recommendation,
+- the primary limitation of the study,
+- the single production metric that would validate or falsify the analysis.
+
+## Result
+
+The recommendation memo advises using **average tokens per request** as the primary routing and capacity-planning metric. The corrected analysis indicates only modest (24–34%) per-request token overhead under a multilingual tokenizer. The largest caveat is that the analysis uses offline corpus measurements rather than production workloads.
+
+## Interpretation
+
+Executive decisions should be based on request-level token measurements obtained with the production tokenizer. Production telemetry should monitor average tokens per request by language to detect deviations from the assumptions used in this analysis.
+
+## Revision
+
+The memo was revised to be concise, remove unnecessary implementation details, and focus on the four items required by the assignment: corrected headline numbers, routing recommendation, biggest caveat, and one production monitoring metric.
+
+
 
 
 
