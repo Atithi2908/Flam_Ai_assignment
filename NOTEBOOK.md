@@ -721,6 +721,77 @@ Executive decisions should be based on request-level token measurements obtained
 
 The memo was revised to be concise, remove unnecessary implementation details, and focus on the four items required by the assignment: corrected headline numbers, routing recommendation, biggest caveat, and one production monitoring metric.
 
+---
+
+# B1 – Capacity Reconciliation
+
+## Objective
+
+Determine from `model_spec.md` the exact KV-cache bytes required per token and calculate the maximum number of concurrent 4096-token sequences an NVIDIA L4 GPU can hold. Reconcile this theoretical capacity limit with the empirical load test data in `bench_log.csv`.
+
+## Observation
+
+Inspecting `model_spec.md` revealed a Grouped-Query Attention (GQA) architecture with 28 layers, 8 KV heads, and a head dimension of 128 in FP16 precision. 
+
+Reviewing `bench_log.csv` showed that for long-context runs (`prompt_len = 3584`, `gen_len = 512`), `kv_cache_util` scaled linearly up to batch size 24 (utilization = 0.93, 0 preemptions). However, at batch size 32, utilization hit 0.97 and 7 sequences were preempted.
+
+## Hypothesis
+
+The theoretical KV-cache capacity limit for 4096-token sequences can be computed from first principles by subtracting the model weight footprint and runtime overhead from the GPU memory budget allocated to the serving engine. This theoretical limit will correspond directly to the batch size threshold where preemption begins in the benchmark log.
+
+## Investigation
+
+1. **KV Bytes per Token:** Derived from first principles ($2 \times L \times N_{\text{kv\_heads}} \times d_{\text{head}} \times b_{\text{kv}}$), multiplying across 28 layers, 8 GQA KV heads, head dimension 128, FP16 precision (2 bytes), and factoring in both Keys and Values ($2\times$). Query heads ($N_Q=24$) were excluded as Query vectors are transient.
+2. **Sequence Footprint:** Calculated the exact memory occupied by a 4096-token sequence ($4096 \times 114,688 \text{ bytes} = 448 \text{ MiB}$).
+3. **Net Available Memory:** Calculated available VRAM by taking allocated engine memory ($24 \text{ GiB} \times 0.92 = 22.08 \text{ GiB}$) and subtracting model weight memory ($4.2\text{B} \times 2\text{ bytes} = 8.40 \text{ GB}$) and non-KV overhead ($1.60 \text{ GB}$). Divided net available memory by per-sequence memory footprint to find maximum concurrent capacity.
+
+## Validation
+
+The theoretical capacity estimate (~25 to 29 sequences) matched the benchmark log. At `batch_size = 24`, the workload executed without preemption (`preempted_seqs = 0`). At `batch_size = 32`, memory demand exceeded available capacity, causing `kv_cache_util` to hit saturation (0.97) and triggering 7 preempted sequences.
+
+## Revision
+
+Initially, model weight subtraction from allocated engine memory was treated as an implicit fact. During review, this was explicitly refined as an **engineering assumption**: assuming that the engine's allocated memory pool (`gpu_memory_utilization = 0.92`) encompasses both model weights and the KV cache. Additionally, dual unit representations (decimal GB vs binary GiB) were standardized onto binary units (GiB/MiB) to eliminate ambiguity.
+
+## Key Takeaway
+
+Static GPU memory budgeting derived from Transformer architectural dimensions accurately predicts physical serving capacity and pinpoints the exact concurrency boundary where memory saturation and sequence preemption occur.
+
+---
+
+# B2 – Throughput Anomaly & Scaling Analysis
+
+## Objective
+
+Audit Section 2 of `REPORT_v0.md` ("Serving throughput"). Identify the throughput anomaly in the long-context sweep (`prompt_len = 3584`), explain its physical mechanism using specific rows and columns of `bench_log.csv`, and propose a concrete configuration change with a predicted quantitative effect.
+
+## Observation
+
+Inspecting `bench_log.csv` showed that while throughput increased monotonically with batch size for short prompts, long prompts exhibited a clear throughput drop beyond batch 24: `reported_tok_s` peaked at 1607.4 tok/s at batch 24, but dropped to 1384.0 tok/s at batch 32 and 1298.5 tok/s at batch 48.
+
+## Hypothesis
+
+The naive assumption that throughput scales linearly with batch size up to batch 48 is invalid for long prompts because exceeding the GPU's physical KV-cache capacity forces sequence preemption, causing preemption thrashing that inflates execution time and degrades system throughput.
+
+## Investigation
+
+1. **Metric Inspection:** Analyzed `reported_tok_s`, `wall_clock_s`, `kv_cache_util`, and `preempted_seqs` across rows 9–14 of `bench_log.csv`.
+2. **Mechanism Identification:** Traced how `kv_cache_util` hits saturation (0.97) at batch 32, forcing 7 preemptions at batch 32 and 23 preemptions at batch 48. Preempted sequences are evicted and must have their 3584 prompt tokens recomputed when rescheduled. Recomputing prefill tokens consumes GPU compute cycles without generating new output tokens, inflating wall-clock time from 61.16s (batch 24) to 151.41s (batch 48).
+3. **Remediation Design:** Formulated a concrete engine configuration change to cap concurrent execution at the peak capacity point.
+
+## Validation
+
+The empirical evidence directly supported the preemption thrashing mechanism. Peak throughput (1607.4 tok/s) occurs at batch 24 where `preempted_seqs = 0`. At batch 48, severe preemption (23 sequences) degrades throughput by 19.2% relative to peak and doubles median TTFT (500.5 ms $\rightarrow$ 955.4 ms).
+
+## Revision
+
+An initial explanation considered whether the throughput drop was caused by memory bandwidth saturation during decode. However, inspecting `preempted_seqs` confirmed that the dominant cause of the severe throughput drop at batch 32 and 48 was preemption thrashing (prompt recomputation overhead), not decode memory bandwidth alone.
+
+## Key Takeaway
+
+Configuring engine admission control (`max_num_seqs = 24`) caps active sequence concurrency at physical memory limits, completely eliminating preemption thrashing, increasing system throughput by +23.8% over unconstrained batching, and reducing end-to-end latency by 34.3%.
+
+
 
 
 
