@@ -1,5 +1,8 @@
 import sys
+import os
+import subprocess
 
+# Step 1: Scan evaluation corpus
 corpora = {
     "eng": "partA/corpus/eng_Latn.txt",
     "hin": "partA/corpus/hin_Deva.txt",
@@ -7,6 +10,7 @@ corpora = {
     "tam": "partA/corpus/tam_Taml.txt",
 }
 
+print("=== STEP 1: Evaluation Corpus Scan ===")
 print(f"{'Language':<10}{'Total Raw Lines':<18}{'Non-Empty Lines':<18}{'Empty Lines':<15}")
 print("-" * 61)
 
@@ -30,23 +34,38 @@ for lang, path in corpora.items():
     print(f"{lang:<10}{total_raw:<18}{non_empty:<18}{empty:<15}")
 
 print("-" * 61)
-print(f"Total empty lines across all corpora: {total_empty_overall}")
+print(f"Total empty lines across evaluation corpora: {total_empty_overall}\n")
 
-print("\n--- Testing empty line behavior in analyze() ---")
-def dummy_encode(s):
-    return []  # empty line encodes to empty list
+# Step 2: Create synthetic corpus with a blank line
+temp_corpus_path = "partA/scripts/experiments/temp_empty_line_corpus.txt"
+with open(temp_corpus_path, "w", encoding="utf-8") as f:
+    f.write("Hello\n\nWorld\n")
 
-line = ""
-line = line.lower()
-tokens = dummy_encode(line)
-words = line.split(" ")
-chars = len(line)
+print("=== STEP 2 & 3: Run original fertility.py on synthetic corpus ===")
+cmd_orig = [
+    sys.executable,
+    "starter_kit/fertility.py",
+    "--corpus", f"test={temp_corpus_path}",
+    "--tokenizer", "gpt2"
+]
+res_orig = subprocess.run(cmd_orig, capture_output=True, text=True)
+print("Return Code:", res_orig.returncode)
+print("Output:\n" + res_orig.stdout)
+if res_orig.stderr:
+    print("Stderr:\n" + res_orig.stderr)
 
-print(f"Line: '{line}' | Chars: {chars} | Words: {words} (count={len(words)}) | Tokens: {tokens} (count={len(tokens)})")
-try:
-    fertility = len(tokens) / len(words)
-    print(f"Fertility (len(tokens)/len(words)): {fertility}")
-    tpc = len(tokens) / chars
-    print(f"Tok/Char (len(tokens)/chars): {tpc}")
-except ZeroDivisionError as e:
-    print(f"Caught expected ZeroDivisionError during tpc calculation: {e}")
+print("=== STEP 4 & 5: Run fertility_no_skip.py on synthetic corpus ===")
+cmd_no_skip = [
+    sys.executable,
+    "partA/scripts/experiments/fertility_no_skip.py",
+    "--corpus", f"test={temp_corpus_path}",
+    "--tokenizer", "gpt2"
+]
+res_no_skip = subprocess.run(cmd_no_skip, capture_output=True, text=True)
+print("Return Code:", res_no_skip.returncode)
+print("Output:\n" + res_no_skip.stdout)
+print("Stderr:\n" + res_no_skip.stderr)
+
+# Clean up temp corpus file
+if os.path.exists(temp_corpus_path):
+    os.remove(temp_corpus_path)

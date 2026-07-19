@@ -217,13 +217,11 @@ If an empty line were passed to `analyze()`, `len(tokens) / chars` would attempt
 
 ### Planned Experiment
 
-1. Create `partA/scripts/experiments/test_H3_empty_lines.py`.
-2. Scan all four FLORES-200 corpus files (`eng_Latn.txt`, `hin_Deva.txt`, `kan_Knda.txt`, `tam_Taml.txt`) to count:
-   - Total raw lines in file
-   - Number of non-empty lines (`len(line.strip()) > 0`)
-   - Number of empty/blank lines (`len(line.strip()) == 0`)
-3. Test what happens if an empty line is included in `analyze()` to verify if `ZeroDivisionError` occurs.
-4. Report whether empty line handling affects the FLORES-200 evaluation corpus.
+1. Scan all four FLORES-200 evaluation corpus files (`eng_Latn.txt`, `hin_Deva.txt`, `kan_Knda.txt`, `tam_Taml.txt`) to count total raw lines, non-empty lines, and empty lines.
+2. Create a synthetic corpus file (`temp_empty_line_corpus.txt`) containing an empty line between sentences (`Hello\n\nWorld\n`).
+3. Run original `starter_kit/fertility.py` on the synthetic corpus and record execution output.
+4. Create `partA/scripts/experiments/fertility_no_skip.py` with only `if not line: continue` removed.
+5. Run `fertility_no_skip.py` on the synthetic corpus and record execution output/error.
 
 ### Result
 
@@ -232,6 +230,7 @@ If an empty line were passed to `analyze()`, `len(tokens) / chars` would attempt
 
 **Output:**
 ```
+=== STEP 1: Evaluation Corpus Scan ===
 Language  Total Raw Lines   Non-Empty Lines   Empty Lines    
 -------------------------------------------------------------
 eng       997               997               0              
@@ -239,28 +238,51 @@ hin       997               997               0
 kan       997               997               0              
 tam       997               997               0              
 -------------------------------------------------------------
-Total empty lines across all corpora: 0
+Total empty lines across evaluation corpora: 0
 
---- Testing empty line behavior in analyze() ---
-Line: '' | Chars: 0 | Words: [''] (count=1) | Tokens: [] (count=0)
-Fertility (len(tokens)/len(words)): 0.0
-Caught expected ZeroDivisionError during tpc calculation: division by zero
+=== STEP 2 & 3: Run original fertility.py on synthetic corpus ===
+Return Code: 0
+Output:
+tokenizer: gpt2
+lang      fertility (tok/word)    tok/char
+------------------------------------------
+test                      1.00       0.200
+
+=== STEP 4 & 5: Run fertility_no_skip.py on synthetic corpus ===
+Return Code: 1
+Output:
+tokenizer: gpt2
+lang      fertility (tok/word)    tok/char
+------------------------------------------
+
+Stderr:
+Traceback (most recent call last):
+  File "C:\Users\atith\flam_assignment\partA\scripts\experiments\fertility_no_skip.py", line 91, in <module>
+    main()
+  File "C:\Users\atith\flam_assignment\partA\scripts\experiments\fertility_no_skip.py", line 76, in main
+    fert, tpc = analyze(lines, encode)
+                ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\atith\flam_assignment\partA\scripts\experiments\fertility_no_skip.py", line 50, in analyze
+    per_line_tpc.append(len(tokens) / chars)
+                        ~~~~~~~~~~~~^~~~~~~
+ZeroDivisionError: division by zero
 ```
 
 Direction: No change on evaluation corpus.
-Magnitude: 0 empty lines out of 3,988 lines; 0 difference in line counts or metric calculations.
+Magnitude: 0 empty lines out of 3,988 sentences in FLORES-200; 0 difference in metrics. On synthetic empty-line input, original script executes cleanly (`returncode 0`), while removing the guard causes a `ZeroDivisionError` crash (`returncode 1`).
 
 ### Interpretation
 
-Across all 4 language sub-corpora of FLORES-200, there are exactly 0 blank or empty lines. Therefore, `if not line: continue` filters 0 lines and has no numerical effect on the evaluated metrics.
+On the FLORES-200 evaluation corpus, there are exactly 0 empty lines. Consequently, the `if not line: continue` branch never executes, meaning removing or keeping it produces identical evaluation results on clean data.
 
-Furthermore, isolated testing of `analyze()` demonstrates that if an unskipped empty line were processed, `chars = len("") = 0` would trigger a `ZeroDivisionError` (`len(tokens) / chars`). Thus, `if not line: continue` serves as protective input validation against malformed or messy datasets.
+However, on malformed or uncleaned corpora containing blank lines, removing the check allows an empty string `""` to reach `analyze()`. When computing tokens per character (`per_line_tpc.append(len(tokens) / chars)`), `chars = len("") = 0`, causing an immediate `ZeroDivisionError` crash.
 
 ### Revision
 
 **Classification:** Harmless
 
-`if not line: continue` is standard defensive input validation that prevents runtime crashes (`ZeroDivisionError`) on empty lines. On the clean FLORES-200 evaluation corpus, it changes 0 lines. Flagging it as a bug would be incorrect.
+`if not line: continue` is defensive input validation. It has zero effect on the clean FLORES-200 evaluation corpus, but prevents runtime crashes (`ZeroDivisionError`) on malformed datasets containing blank lines. Claiming it as a bug would be incorrect.
+
 
 
 
