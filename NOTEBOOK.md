@@ -860,6 +860,41 @@ Initially considered recommending a composite metric combining `kv_cache_util` a
 
 Engine-level preemption counters provide definitive, unambiguous proof of KV-cache memory over-commitment, distinguishing true memory thrashing from general compute or bandwidth slowdowns.
 
+---
+
+# Part C – Indic Persona & Dialect Adaptation
+
+## Objective
+
+Evaluate three technical strategies—(a) SFT fine-tuning on synthetic casual response pairs, (b) deploying a small $\le$1B inference-time rewriter model, and (c) prompt engineering only—to adapt the assistant's persona to be casual and conversational across 6 Indic languages (Hindi, Kannada, Tamil, Telugu, Bengali, Marathi) under severe constraints: 1× A100 GPU for 2 weeks, zero external API budget, launch review in 3 weeks, and 1 native reviewer (Hindi + Kannada only, 10 hrs/week).
+
+## Observation
+
+Analyzing the operational constraints revealed a critical structural bottleneck: 4 out of 6 target languages (Tamil, Telugu, Bengali, Marathi) have **zero native reviewer coverage**. Furthermore, zero API budget meant synthetic data generation or LLM-as-a-judge evaluation could not rely on proprietary models like GPT-4, forcing all generation onto local open-source models on the single A100 GPU.
+
+## Hypothesis
+
+Weight-modifying approaches (SFT or Rewriter models) present unacceptable risks of unverified generation errors in the 4 unmonitored languages and introduce serving penalties. Prompt engineering (system prompt instructions + few-shot exemplars) will achieve the required persona shift with zero GPU training time, minimal latency overhead, zero risk of catastrophic forgetting, and complete alignment with reviewer availability.
+
+## Investigation
+
+1. **Option (a) SFT Evaluation:** Generating synthetic formal $\rightarrow$ casual pairs using local open-source models risks grammatical errors in low-resource Indic scripts. Fine-tuning the 4.2B base model risks catastrophic forgetting on core reasoning tasks and requires extensive regression testing. With no reviewers for 4 languages, unverified model outputs cannot be deployed safely.
+2. **Option (b) Rewriter Evaluation:** A sub-1B rewriter model requires two-pass inference, doubling time-to-first-token ($TTFT$) and consuming additional KV-cache VRAM. Small models frequently suffer from semantic drift (dropping facts or altering entities), which cannot be validated without native reviewers.
+3. **Option (c) Prompt Engineering Evaluation:** Adding 3 few-shot exemplars ($\approx 305\text{ prompt tokens}$) adds only $\approx 25\text{ ms}$ prefill overhead and $33.4\text{ MiB}$ KV VRAM per sequence. Reviewer capacity (30 hours) is fully concentrated on curating 150 gold-standard exemplars and conducting 600 evaluations for Hindi and Kannada.
+
+## Validation
+
+Back-of-the-envelope calculations confirmed that prompt engineering preserves single-pass serving capacity (~25–29 concurrent sequences) while allowing daily iteration. Reviewer throughput (15 exemplars/hr, 30 ratings/hr) perfectly matches the 30-hour budget.
+
+## Revision
+
+Initially considered whether a hybrid zero-shot rewriter might work. Abandoned it after verifying that two-pass inference violates latency SLAs and degrades max sequence throughput. Selected Option (c) Prompt Engineering as the sole defensible approach.
+
+## Key Takeaway
+
+Under severe reviewer and timeline constraints, prompt engineering with concentrated human-in-the-loop exemplar curation provides a safer, faster, and zero-cost adaptation path than unverified weight fine-tuning.
+
+
 
 
 
