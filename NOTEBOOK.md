@@ -619,6 +619,78 @@ The experiment demonstrates that changing only the tokenizer dramatically change
 
 
 
+A3 — Corrected Analysis
+Observation
+
+The original report measured tokenizer fertility using a single tokenizer (GPT-2) and normalized token counts by whitespace words. It was unclear whether the reported cross-language overhead was a property of the languages themselves or a consequence of the tokenizer and normalization strategy.
+
+Hypothesis 1
+
+The measured cross-language token overhead depends on the tokenizer used for evaluation.
+
+Planned Experiment
+
+Evaluate the same FLORES-200 parallel corpus using two tokenizers:
+
+GPT-2 (English-centric tokenizer)
+XLM-R (xlm-roberta-base, multilingual tokenizer)
+
+Measure:
+
+Tokens per whitespace word
+Tokens per parallel sentence
+Result
+
+GPT-2 produced substantially higher token counts for Hindi, Kannada, and Tamil than XLM-R, while English token counts changed only modestly.
+
+The relative per-sentence overhead compared to English decreased from:
+
+Hindi: 7.18× → 1.24×
+Kannada: 13.10× → 1.34×
+Tamil: 14.88× → 1.33×
+Interpretation
+
+The measured token overhead depends strongly on the tokenizer used for evaluation. Conclusions about multilingual serving cost should therefore be based on the tokenizer deployed in production rather than a single tokenizer evaluated in isolation.
+
+Revision
+
+The corrected analysis compares both GPT-2 and XLM-R instead of relying on a single tokenizer.
+
+Observation
+
+Token counts can be normalized using different denominators. The original analysis used whitespace words, but routing decisions are made per user request rather than per word.
+
+Hypothesis 2
+
+The choice of denominator changes the interpretation of cross-language token overhead.
+
+Planned Experiment
+
+Compare two normalization strategies:
+
+Tokens per whitespace word
+Tokens per parallel sentence
+
+using the same measured token counts.
+
+Result
+
+Tokens per whitespace word produced much larger cross-language ratios because the number of whitespace-delimited words differs across parallel translations.
+
+Tokens per parallel sentence compared token volume for semantically equivalent requests while holding the request constant across languages.
+
+Interpretation
+
+The denominator determines what quantity is held constant during comparison.
+
+Tokens per word measures tokenizer fragmentation relative to whitespace-delimited words.
+Tokens per sentence measures the token volume required to process an equivalent request.
+Revision
+
+For routing and serving-cost analysis, tokens per parallel sentence was selected as the primary operational metric because it aligns with the unit of inference processed by the serving system.
+
+
+
 
 
 
